@@ -33,10 +33,31 @@ The app shell rarely changes. The page it shows (`page/index.html`) updates itse
 ## Maintaining
 
 ```sh
-scripts/setup-signing.sh                 # once per Mac that releases
+scripts/setup-signing.sh                 # once per Mac that releases (see below)
 scripts/build-app.sh                     # build dist/Music Library Live.zip to try locally
 scripts/release.sh "What changed"        # ship a page update
 scripts/release.sh "What changed" --app  # also attach a new app zip (shell changes, new installs)
 ```
 
 Logs: `~/Library/Logs/Music Library Live.log`.
+
+### Setting up another Mac to release
+
+You need a macOS SDK (the Command Line Tools are enough: `xcode-select --install`; full Xcode isn't required), git, and the GitHub CLI signed in as the repo owner (`brew install gh`, then `gh auth login`).
+
+1. Put the existing signing key in place **before** running any script. Copy "Music Library Live signing key" from the Passwords app, then:
+
+   ```sh
+   mkdir -p ~/.config/music-library-live && chmod 700 ~/.config/music-library-live
+   pbpaste > ~/.config/music-library-live/signing-key && chmod 600 ~/.config/music-library-live/signing-key
+   ```
+
+2. Run `scripts/setup-signing.sh`. It must say "Signing key found". If it says there's no signing key, the key file isn't in place: go back to step 1. Never commit a changed `app/public-key.txt`.
+3. Run `scripts/build-app.sh` and open `dist/Music Library Live.app` to check it reads the library. The log should show `update check: up to date`.
+4. Check releasing without publishing: `gh release list` should show the `page-vN` releases, and this should end with "OK":
+
+   ```sh
+   source scripts/common.sh; S=$(sign_tool); strip_page page/index.html > build/page.html
+   "$S" sign build/page.html "$(cat page/VERSION)" "$(cat page/MIN_SHELL)" build/page.json
+   "$S" verify build/page.json "$(cat app/public-key.txt)"
+   ```
