@@ -14,7 +14,8 @@ import WebKit
 
 let shellVersion = __SHELL_VERSION__   // from app/SHELL_VERSION; bump it when the bridge changes
 let signingPublicKey = "__PUBLIC_KEY__"  // from app/public-key.txt
-let feedURL = URL(string: "https://github.com/bmonzing/music-library-live/releases/latest/download/page.json")!
+let releasesAPI = URL(string: "https://api.github.com/repos/bmonzing/music-library-live/releases?per_page=20")!
+let fallbackFeed = URL(string: "https://github.com/bmonzing/music-library-live/releases/latest/download/page.json")!
 
 // MARK: - Helpers
 
@@ -74,9 +75,31 @@ enum Page {
 
     /// Fetches the feed; installs a newer, correctly signed page. Calls back on the main queue
     /// with the new version, or nil (up to date, offline, rejected). `quiet` = no "up to date" note.
+    /// Finds the page.json of the newest page release through GitHub's API (fresh), or the
+    /// /latest/download link (can lag a few minutes behind a new release) when the API fails.
+    static func feed(_ got: @escaping (URL) -> Void) {
+        var req = URLRequest(url: releasesAPI, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        URLSession.shared.dataTask(with: req) { data, resp, _ in
+            var best: (Int, URL)? = nil
+            if (resp as? HTTPURLResponse)?.statusCode == 200, let data = data,
+               let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+                for r in list where (r["draft"] as? Bool) != true && (r["prerelease"] as? Bool) != true {
+                    guard let tag = r["tag_name"] as? String, tag.hasPrefix("page-v"), let n = Int(tag.dropFirst(6)),
+                          let assets = r["assets"] as? [[String: Any]],
+                          let a = assets.first(where: { ($0["name"] as? String) == "page.json" }),
+                          let s = a["browser_download_url"] as? String, let u = URL(string: s) else { continue }
+                    if best == nil || n > best!.0 { best = (n, u) }
+                }
+            }
+            got(best?.1 ?? fallbackFeed)
+        }.resume()
+    }
+
     static func check(_ done: @escaping (_ installed: Int?, _ note: String) -> Void) {
         let have = current().version
-        let req = URLRequest(url: feedURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        feed { url in
+        let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         URLSession.shared.dataTask(with: req) { data, resp, error in
             func finish(_ v: Int?, _ note: String) { logLine("update check: " + note); DispatchQueue.main.async { done(v, note) } }
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
@@ -101,6 +124,7 @@ enum Page {
                 finish(nil, "couldn't save page version \(v): \(error.localizedDescription)")
             }
         }.resume()
+        }
     }
 }
 

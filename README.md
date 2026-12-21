@@ -13,11 +13,11 @@ A Mac app that reads the Music app's library and keeps it up to date as the libr
 2. Open it. macOS blocks it the first time because it isn't from an identified developer: go to **System Settings › Privacy & Security** and click **Open Anyway**.
 3. When asked whether Music Library Live may control **Music**, click **OK**.
 
-On an account limited to approved websites, add `github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com` to its allowed websites so updates can download.
+On an account limited to approved websites, add `api.github.com`, `github.com` and `release-assets.githubusercontent.com` to its allowed websites so updates can download.
 
 ## Updates
 
-The app shell rarely changes. The page it shows (`page/index.html`) updates itself: at launch and every 6 hours the app downloads `page.json` from the newest release, checks its Ed25519 signature against the public key built into the app, and loads it. Pages not signed with the key on the maintainer's Mac are rejected. **Check for Updates…** in the app menu checks right away.
+The app shell rarely changes. The page it shows (`page/index.html`) updates itself: at launch and every 6 hours the app asks GitHub's API for the newest `page-vN` release, downloads its `page.json`, checks its Ed25519 signature against the public key built into the app, and loads it. Pages not signed with the key on the maintainer's Mac are rejected. **Check for Updates…** in the app menu checks right away.
 
 ## Layout
 
