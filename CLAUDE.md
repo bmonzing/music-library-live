@@ -36,6 +36,9 @@ Read README.md first. This is a small Mac app (Swift shell + one HTML page) that
   (`page-vN`). Never commit the private key, and never change `app/public-key.txt`: installed apps
   trust only that key.
 - Releasing reaches Brian's daughter's Mac. Ask Brian before running release.sh.
+- On a new Mac, put the key from Brian's Passwords app in place before running `scripts/setup-signing.sh`
+  (README, "Setting up another Mac to release"), and never display the key: write it with `pbpaste` into the
+  file. Without a key, the script stops rather than replace `app/public-key.txt`; never pass it `--new-key`.
 
 ## Debugging
 
